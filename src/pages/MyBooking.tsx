@@ -380,6 +380,7 @@ export const MyBooking: React.FC = () => {
                 const studentPhoto = details.find((d: any) => d.type === "student_photo")?.value;
                 const addons = details.find((d: any) => d.type === "addons")?.value;
                 const tripYear = details.find((d: any) => d.type === "year")?.value;
+                const mealPlan = details.find((d: any) => d.type === "meal_plan")?.value;
                 const tripCompanions = details.filter((d: any) => d.type === "companion");
 
                 return (
@@ -535,6 +536,13 @@ export const MyBooking: React.FC = () => {
                               <div className="flex items-center justify-between px-4 py-3">
                                 <span className="text-slate-500 font-medium text-xs sm:text-sm">الفرقة</span>
                                 <span className="font-bold text-slate-800 text-xs sm:text-sm">{yearLabel(tripYear)}</span>
+                              </div>
+                            )}
+
+                            {isTrip && mealPlan && (
+                              <div className="flex items-center justify-between px-4 py-3">
+                                <span className="text-slate-500 font-medium text-xs sm:text-sm">الباقة</span>
+                                <span className="font-bold text-slate-800 text-xs sm:text-sm">{mealPlan}</span>
                               </div>
                             )}
 

@@ -786,6 +786,7 @@ const Dashboard = () => {
       "تبع مين",
       "الفرقة",
       "القسم",
+      "الباقة",
       "عدد المقاعد في الحجز",
       "المبلغ (ج.م)",
       "وسيلة الدفع",
@@ -806,6 +807,7 @@ const Dashboard = () => {
       const department = details.find((d: any) => d.type === "department")?.value || "-";
       const year = yearLabel(details.find((d: any) => d.type === "year")?.value || b.customer_year);
       const companions = details.filter((d: any) => d.type === "companion");
+      const mealPlan = details.find((d: any) => d.type === "meal_plan")?.value || "فطار بس";
       const orderStatus = b.status === "approved" ? "موافق" : b.status === "rejected" ? "مرفوض" : "قيد الانتظار";
       const createdAtFormatted = new Date(b.created_at).toLocaleString("ar-EG", {
         timeZone: "Africa/Cairo",
@@ -818,7 +820,7 @@ const Dashboard = () => {
       });
       rows.push([
         ++n, esc(b.order_number), esc(b.customer_name), `"\t${b.customer_phone || ""}"`, esc("طالب"), esc("-"),
-        esc(year), esc(department), 1 + companions.length, b.total_price,
+        esc(year), esc(department), esc(mealPlan), 1 + companions.length, b.total_price,
         esc(paymentMethodLabels[b.payment_method] || b.payment_method),
         `"\t${b.transaction_number || ""}"`,
         esc(b.sender_name || b.sender_phone || "-"),
@@ -828,7 +830,7 @@ const Dashboard = () => {
       companions.forEach((c: any) => {
         rows.push([
           ++n, esc(b.order_number), esc(c.name || c.value), `"\t${c.phone || ""}"`, esc("مرافق"), esc(b.customer_name),
-          esc("-"), esc("-"), "", "", "", "", "", esc(orderStatus), "",
+          esc("-"), esc("-"), esc(mealPlan), "", "", "", "", "", esc(orderStatus), "",
         ]);
       });
     });
@@ -981,6 +983,9 @@ const Dashboard = () => {
         )}
         {isTrip && (
           <>
+            {get("meal_plan") && (
+              <span className={`${badge(get("meal_plan") === "فطار وغدا" ? "success" : "neutral")} ml-1`}>{get("meal_plan")}</span>
+            )}
             <span className={badge("info")}>
               {1 + tripCompanions.length} {tripCompanions.length === 0 ? "مقعد" : "مقاعد"}
             </span>

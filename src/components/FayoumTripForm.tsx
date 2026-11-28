@@ -44,11 +44,14 @@ export const FayoumTripForm: React.FC = () => {
   const [paymentScreenshot, setPaymentScreenshot] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderNumber, setOrderNumber] = useState<string | null>(null);
+  const [withLunch, setWithLunch] = useState(false);
 
-  const totalSteps = 3;
-  const stepLabels = ["بياناتك", "المرافقين", "الدفع والإيصال"];
+  const totalSteps = 4;
+  const stepLabels = ["بياناتك", "الدراسة", "الباقة والمرافقين", "الدفع والإيصال"];
   const seats = 1 + companions.length;
-  const totalPrice = EVENT.price * seats;
+  const pricePerSeat = EVENT.price + (withLunch ? EVENT.lunchAddon.price : 0);
+  const totalPrice = pricePerSeat * seats;
+  const mealPlanLabel = withLunch ? "فطار وغدا" : "فطار بس";
   const departments = departmentsForYear(formData.year);
 
   // ممنوع تكرار رقم الطالب أو رقم مرافق مع رقم تاني في نفس التسجيل
@@ -61,15 +64,12 @@ export const FayoumTripForm: React.FC = () => {
   const canProceed = () => {
     switch (currentStep) {
       case 1:
-        return (
-          formData.fullName.trim().length >= 4 &&
-          isValidPhone(formData.whatsapp) &&
-          formData.year !== null &&
-          departments.includes(formData.department)
-        );
+        return formData.fullName.trim().length >= 4 && isValidPhone(formData.whatsapp);
       case 2:
-        return companionsValid;
+        return formData.year !== null && departments.includes(formData.department);
       case 3:
+        return companionsValid;
+      case 4:
         return (
           formData.transactionNumber.trim() !== "" &&
           (formData.paymentMethod === "instapay"
@@ -173,6 +173,7 @@ export const FayoumTripForm: React.FC = () => {
       const details = [
         { type: "year", value: String(formData.year) },
         { type: "department", value: formData.department },
+        { type: "meal_plan", value: mealPlanLabel },
         ...companions.map((c) => ({
           type: "companion",
           name: c.name.trim(),
@@ -219,6 +220,7 @@ export const FayoumTripForm: React.FC = () => {
     setCurrentStep(1);
     setFormData(emptyForm);
     setCompanions([]);
+    setWithLunch(false);
     setPaymentScreenshot(null);
     setOrderNumber(null);
   };
@@ -245,6 +247,7 @@ export const FayoumTripForm: React.FC = () => {
               {companions.map((c, i) => (
                 <Row key={i} label={`المرافق ${i + 1}:`} value={`${c.name} (${c.phone})`} />
               ))}
+              <Row label="الباقة:" value={mealPlanLabel} />
               <Row label="عدد المقاعد:" value={seats} />
               <div className="flex justify-between">
                 <span className="text-muted-foreground">المبلغ المسدد:</span>
@@ -297,7 +300,7 @@ export const FayoumTripForm: React.FC = () => {
 
           <div className="flex items-baseline gap-1.5">
             <span className="text-2xl sm:text-3xl font-black text-primary">{EVENT.price}</span>
-            <span className="text-xs sm:text-sm font-bold text-muted-foreground">EGP / للفرد</span>
+            <span className="text-xs sm:text-sm font-bold text-muted-foreground">EGP / للفرد بالفطار</span>
           </div>
 
           <div className="space-y-2.5 text-xs sm:text-sm text-muted-foreground font-medium leading-relaxed pt-1">
@@ -309,6 +312,13 @@ export const FayoumTripForm: React.FC = () => {
               <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0 mt-1.5" />
               <p>
                 <strong className="text-foreground font-bold">السعر شامل:</strong> البرنامج كله - {EVENT.includes.join(" - ")}
+              </p>
+            </div>
+            <div className="flex items-start gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0 mt-1.5" />
+              <p>
+                <strong className="text-foreground font-bold">الغدا اختياري:</strong> +{EVENT.lunchAddon.price} ج للفرد (
+                {EVENT.price + EVENT.lunchAddon.price} ج فطار وغدا)
               </p>
             </div>
           </div>
@@ -344,8 +354,12 @@ export const FayoumTripForm: React.FC = () => {
               onChange={(v) => setFormData({ ...formData, whatsapp: v })}
             />
 
-            <hr className="border-border/40 my-1" />
+          </div>
+        )}
 
+        {/* Step 2: Year + department */}
+        {currentStep === 2 && (
+          <div className="space-y-5 animate-fade-in">
             <div className="space-y-2">
               <label className="gform-label">
                 الفرقة الدراسية <span className="text-destructive">*</span>
@@ -403,9 +417,50 @@ export const FayoumTripForm: React.FC = () => {
           </div>
         )}
 
-        {/* Step 2: Companions */}
-        {currentStep === 2 && (
+        {/* Step 3: Package + companions */}
+        {currentStep === 3 && (
           <div className="space-y-5 animate-fade-in">
+            <div className="space-y-2.5">
+              <h3 className="text-base font-bold text-foreground">اختار الباقة</h3>
+              <div className="grid grid-cols-2 gap-2.5">
+                {[
+                  { lunch: false, title: "فطار", price: EVENT.price, note: "البرنامج كله + الفطار" },
+                  { lunch: true, title: "فطار وغدا", price: EVENT.price + EVENT.lunchAddon.price, note: "البرنامج كله + الفطار + الغدا" },
+                ].map((opt) => {
+                  const active = withLunch === opt.lunch;
+                  return (
+                    <button
+                      key={opt.title}
+                      type="button"
+                      onClick={() => setWithLunch(opt.lunch)}
+                      aria-pressed={active}
+                      className={`relative rounded-2xl border p-3.5 sm:p-4 text-right transition-all ${
+                        active
+                          ? "border-primary bg-primary/[0.04] ring-2 ring-primary/20"
+                          : "border-border/70 bg-card hover:border-primary/40"
+                      }`}
+                    >
+                      <span
+                        className={`absolute top-3.5 left-3.5 w-4 h-4 rounded-full border-2 flex items-center justify-center ${
+                          active ? "border-primary" : "border-muted-foreground/40"
+                        }`}
+                      >
+                        {active && <span className="w-2 h-2 rounded-full bg-primary" />}
+                      </span>
+                      <span className="block text-sm font-bold text-foreground">{opt.title}</span>
+                      <span className="block mt-1.5">
+                        <span className="text-xl font-black text-primary">{opt.price}</span>
+                        <span className="text-[11px] font-bold text-muted-foreground mr-1">ج / للفرد</span>
+                      </span>
+                      <span className="block text-[11px] text-muted-foreground mt-1 leading-relaxed">{opt.note}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <hr className="border-border/40" />
+
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-base font-bold text-foreground">مين جاي معاك؟</h3>
@@ -475,7 +530,7 @@ export const FayoumTripForm: React.FC = () => {
               <div>
                 <span className="block text-[11px] text-muted-foreground">المطلوب تحويله</span>
                 <span className="block text-xs text-muted-foreground mt-0.5 font-mono" dir="ltr">
-                  {EVENT.price} × {seats}
+                  {pricePerSeat} × {seats}
                 </span>
               </div>
               <span className="text-xl font-black text-primary">
@@ -485,8 +540,8 @@ export const FayoumTripForm: React.FC = () => {
           </div>
         )}
 
-        {/* Step 3: Payment */}
-        {currentStep === 3 && (
+        {/* Step 4: Payment */}
+        {currentStep === 4 && (
           <div className="animate-fade-in">
             <PaymentUpload
               companions={[]}
