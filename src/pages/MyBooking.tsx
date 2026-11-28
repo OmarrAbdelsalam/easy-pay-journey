@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Link, useSearchParams } from "react-router-dom";
 import { StudentMediaSection } from "@/components/StudentMediaSection";
-import { EVENT } from "@/config/event";
+import { EVENT, LFD_EVENT, yearLabel } from "@/config/event";
 
 // أرقام الموبايل المحمية بكلمة مرور خاصة
 const PROTECTED_PHONE_PASSWORDS: Record<string, string> = {
@@ -264,14 +264,14 @@ export const MyBooking: React.FC = () => {
     toast.success("تم نسخ رقم الطلب");
   };
 
-  const getStatusDisplay = (status: string, isLfd: boolean) => {
+  const getStatusDisplay = (status: string, eventTitle: string | null) => {
     switch (status) {
       case "approved":
         return {
           title: "تمت الموافقة وتأكيد الحجز",
           badgeClass: "bg-green-100 text-green-700 border-green-200",
           icon: <CheckCircle2 className="w-5 h-5 text-green-600" />,
-          desc: `تمت مراجعة إيصال السداد والموافقة على حجزك بنجاح. ننتظرك في ${isLfd ? EVENT.title : "حفل التخرج"}!`,
+          desc: `تمت مراجعة إيصال السداد والموافقة على حجزك بنجاح. ننتظرك في ${eventTitle ?? "حفل التخرج"}!`,
         };
       case "rejected":
         return {
@@ -360,8 +360,14 @@ export const MyBooking: React.FC = () => {
             {/* Case 1: Found Bookings */}
             {bookings.length > 0 ? (
               bookings.map((booking) => {
-                const isLfd = booking.selected_package === EVENT.selectedPackage;
-                const statusInfo = getStatusDisplay(booking.status, isLfd);
+                const isTrip = booking.selected_package === EVENT.selectedPackage;
+                const isLfdBooking = booking.selected_package === LFD_EVENT.selectedPackage;
+                // isLfd = أي إيفنت غير حفلة التخرج (مفيهوش تابات الميديا ولا الوشاح)
+                const isLfd = isTrip || isLfdBooking;
+                const statusInfo = getStatusDisplay(
+                  booking.status,
+                  isTrip ? EVENT.title : isLfdBooking ? LFD_EVENT.title : null
+                );
                 const details = Array.isArray(booking.companions_details) ? booking.companions_details : [];
                 const department = details.find((d: any) => d.type === "department")?.value;
                 const sashColor = details.find((d: any) => d.type === "sash_color")?.value;
@@ -372,6 +378,9 @@ export const MyBooking: React.FC = () => {
                 const extraCompanions = Number(details.find((d: any) => d.type === "extra_companions_count")?.value) || 0;
                 const driveLink = details.find((d: any) => d.type === "drive_link")?.value;
                 const studentPhoto = details.find((d: any) => d.type === "student_photo")?.value;
+                const addons = details.find((d: any) => d.type === "addons")?.value;
+                const tripYear = details.find((d: any) => d.type === "year")?.value;
+                const tripCompanions = details.filter((d: any) => d.type === "companion");
 
                 return (
                   <div key={booking.id} className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
@@ -520,6 +529,34 @@ export const MyBooking: React.FC = () => {
                                 <span className="text-slate-400 font-normal mr-1.5">({3 + extraCompanions} أفراد)</span>
                               </span>
                             </div>
+                            )}
+
+                            {isTrip && tripYear && (
+                              <div className="flex items-center justify-between px-4 py-3">
+                                <span className="text-slate-500 font-medium text-xs sm:text-sm">الفرقة</span>
+                                <span className="font-bold text-slate-800 text-xs sm:text-sm">{yearLabel(tripYear)}</span>
+                              </div>
+                            )}
+
+                            {isTrip && (
+                              <div className="flex items-start justify-between gap-3 px-4 py-3">
+                                <span className="text-slate-500 font-medium text-xs sm:text-sm shrink-0">المقاعد والمرافقين</span>
+                                <span className="font-bold text-slate-800 text-xs sm:text-sm text-left">
+                                  {1 + tripCompanions.length} {tripCompanions.length === 0 ? "مقعد (أنت بس)" : "مقاعد"}
+                                  {tripCompanions.map((c: any, i: number) => (
+                                    <span key={i} className="block text-slate-500 font-medium text-[11px] sm:text-xs mt-0.5">
+                                      {c.name || c.value} <span className="font-mono" dir="ltr">{c.phone}</span>
+                                    </span>
+                                  ))}
+                                </span>
+                              </div>
+                            )}
+
+                            {isLfdBooking && (
+                              <div className="flex items-center justify-between px-4 py-3">
+                                <span className="text-slate-500 font-medium text-xs sm:text-sm">الإضافات</span>
+                                <span className="font-bold text-slate-800 text-xs sm:text-sm" dir="ltr">{addons || "بدون إضافات"}</span>
+                              </div>
                             )}
 
                             <div className="flex items-center justify-between px-4 py-3">

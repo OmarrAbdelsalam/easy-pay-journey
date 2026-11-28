@@ -26,6 +26,8 @@ interface PaymentUploadProps {
   isGrad?: boolean;
   companionsCount: number;
   totalOverride?: number;
+  // حسابات التحويل الخاصة بالإيفنت (لو مش متبعتة بنستخدم الحسابات الافتراضية)
+  accounts?: Partial<Record<"instapay" | "vodafone", { number: string; holderName: string; link?: string }>>;
 }
 
 const paymentMethods = [
@@ -58,7 +60,12 @@ const PaymentUpload = ({
   isGrad = false,
   companionsCount = 0,
   totalOverride,
+  accounts,
 }: PaymentUploadProps) => {
+  const methods = paymentMethods.map((m) => {
+    const acc = accounts?.[m.id];
+    return acc ? { ...m, number: acc.number, holderName: acc.holderName, link: acc.link } : m;
+  });
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
@@ -67,11 +74,13 @@ const PaymentUpload = ({
   const companionsTotal = (Number(companionsCount) || 0) * 270;
   const total = totalOverride !== undefined ? totalOverride : mainTicketPrice + companionsTotal;
 
-  const selectedPayment = paymentMethods.find((p) => p.id === selectedMethod);
+  const selectedPayment = methods.find((p) => p.id === selectedMethod);
 
   // Calculate transfer fee for Vodafone/Orange
   const calculateTransferFee = (amount: number): number => {
     if (selectedMethod === "instapay") return 0;
+    // المبالغ الصغيرة (أقل من 100 ج) مفيش عليها رسوم تحويل
+    if (amount < 100) return 0;
     return Math.max(5, Math.floor(amount / 500) * 5);
   };
 
@@ -115,7 +124,7 @@ const PaymentUpload = ({
             اختر طريقة الدفع <span className="text-destructive">*</span>
           </label>
           <div className="grid grid-cols-3 gap-2 mt-3">
-            {paymentMethods.map((method) => (
+            {methods.map((method) => (
               <div
                 key={method.id}
                 onClick={() => onMethodSelect(method.id)}
@@ -172,7 +181,7 @@ const PaymentUpload = ({
                   <span className="font-bold">{selectedPayment.holderName}</span>
                 </div>
               )}
-              {(selectedMethod === "vodafone" || selectedMethod === "orange") && (
+              {(selectedMethod === "vodafone" || selectedMethod === "orange") && transferFee > 0 && (
                 <>
                   <div className="flex justify-between items-center">
                     <span className="text-muted-foreground">سعر التذاكر:</span>

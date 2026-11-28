@@ -6,7 +6,7 @@ import logo from "/logo.webp";
 import logo2 from "/logo2.webp";
 import { publicSupabase as supabase } from "@/integrations/supabase/publicClient";
 import { toast } from "sonner";
-import { EVENT } from "@/config/event";
+import { LFD_EVENT as EVENT } from "@/config/event";
 
 type Department = "CS" | "IT" | "IS";
 
@@ -41,11 +41,16 @@ export const LastFirstDayForm: React.FC = () => {
   const [paymentScreenshot, setPaymentScreenshot] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderNumber, setOrderNumber] = useState<string | null>(null);
+  const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
   const photoInputRef = useRef<HTMLInputElement>(null);
 
   const totalSteps = 3;
   const stepLabels = ["بياناتك", "صورة الطفولة", "الدفع والإيصال"];
-  const totalPrice = EVENT.price;
+  const chosenAddons = EVENT.addons.filter((a) => selectedAddons.includes(a.id));
+  const totalPrice = EVENT.price + chosenAddons.reduce((sum, a) => sum + a.price, 0);
+
+  const toggleAddon = (id: string) =>
+    setSelectedAddons((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
   useEffect(() => {
     return () => {
@@ -139,6 +144,7 @@ export const LastFirstDayForm: React.FC = () => {
       const details = [
         { type: "department", value: formData.department },
         { type: "student_photo", value: photoUrl },
+        { type: "addons", value: chosenAddons.map((a) => a.label).join(" - ") },
       ];
 
       const { error: insertError } = await supabase.from("bookings").insert({
@@ -181,6 +187,7 @@ export const LastFirstDayForm: React.FC = () => {
     handleRemovePhoto();
     setPaymentScreenshot(null);
     setOrderNumber(null);
+    setSelectedAddons([]);
   };
 
   if (currentStep > totalSteps) {
@@ -222,6 +229,12 @@ export const LastFirstDayForm: React.FC = () => {
                 <span className="text-muted-foreground">رقم الواتساب:</span>
                 <span className="font-bold font-mono" dir="ltr">{formData.whatsapp}</span>
               </div>
+              {chosenAddons.length > 0 && (
+                <div className="flex justify-between border-b border-border/60 pb-2">
+                  <span className="text-muted-foreground">الإضافات:</span>
+                  <span className="font-bold text-primary" dir="ltr">{chosenAddons.map((a) => a.label).join(" - ")}</span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span className="text-muted-foreground">المبلغ المسدد:</span>
                 <span className="font-bold text-primary">{totalPrice} جنيه</span>
@@ -297,6 +310,15 @@ export const LastFirstDayForm: React.FC = () => {
               <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0 mt-1.5" />
               <p><strong className="text-foreground font-bold">الحجز شامل:</strong> {EVENT.includes.join(" - ")}</p>
             </div>
+            {EVENT.addons.length > 0 && (
+              <div className="flex items-start gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0 mt-1.5" />
+                <p>
+                  <strong className="text-foreground font-bold">إضافات اختيارية:</strong>{" "}
+                  {EVENT.addons.map((a) => `${a.label} (+${a.price} ج)`).join(" - ")}
+                </p>
+              </div>
+            )}
           </div>
         </div>
 
@@ -423,7 +445,48 @@ export const LastFirstDayForm: React.FC = () => {
 
         {/* Step 3: Payment */}
         {currentStep === 3 && (
-          <div className="animate-fade-in">
+          <div className="animate-fade-in space-y-6">
+            {EVENT.addons.length > 0 && (
+              <div className="space-y-2.5">
+                <label className="gform-label">إضافات (اختياري)</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {EVENT.addons.map((addon) => {
+                    const active = selectedAddons.includes(addon.id);
+                    return (
+                      <button
+                        key={addon.id}
+                        type="button"
+                        onClick={() => toggleAddon(addon.id)}
+                        aria-pressed={active}
+                        className={`flex items-center justify-between p-3.5 rounded-xl border transition-all text-right ${
+                          active
+                            ? "border-primary bg-primary/5 text-primary shadow-xs"
+                            : "border-border/70 bg-background hover:border-border text-foreground"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <div
+                            className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                              active ? "border-primary bg-primary" : "border-gray-300"
+                            }`}
+                          >
+                            {active && <CheckCircle className="w-3 h-3 text-white" />}
+                          </div>
+                          <div>
+                            <span className="text-xs sm:text-sm font-bold block" dir="ltr" style={{ textAlign: "right" }}>
+                              {addon.label}
+                            </span>
+                            <span className="text-[11px] text-muted-foreground block font-normal">{addon.description}</span>
+                          </div>
+                        </div>
+                        <span className="text-xs font-extrabold text-primary shrink-0 mr-2">+{addon.price} ج</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <PaymentUpload
               companions={[]}
               selectedMethod={formData.paymentMethod}
